@@ -1,254 +1,310 @@
-import React, { useState } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
+import { motion, useMotionValue, useTransform, useSpring, useScroll, useMotionTemplate } from 'motion/react';
+import { StarfieldCanvas } from './StarfieldCanvas';
 
-// VerdaWear - Mobile-first Home page component
-// - Built with Tailwind utility classes
-// - Accessible: skip link, semantic landmarks, aria labels
-// - Bilingual (EN/ES) toggle
-// Note: replace image URLs with local optimized AVIF/WebP at build time.
+export function HeroKineticSpace() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [isFlying, setIsFlying] = useState(false);
 
-export default function VerdaWearHome() {
-  const [lang, setLang] = useState('es');
-  const t = translations[lang];
+  // Check for prefers-reduced-motion
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mediaQuery.matches);
 
-  const products = [
-    { id: 1, name: t.product1, price: '€89', img: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=1200&q=80' },
-    { id: 2, name: t.product2, price: '€69', img: 'https://images.unsplash.com/photo-1520975915069-7f2b8d9d2d2b?w=1200&q=80' },
-    { id: 3, name: t.product3, price: '€129', img: 'https://images.unsplash.com/photo-1522120692-2a4f6b0f3c6b?w=1200&q=80' }
-  ];
+    const handleChange = (e: MediaQueryListEvent) => {
+      setPrefersReducedMotion(e.matches);
+    };
+
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  // Scroll-based animations
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start start", "end start"]
+  });
+
+  // Smooth spring configurations for natural motion
+  const springConfig = { stiffness: 100, damping: 30, restDelta: 0.001 };
+
+  // Transform scroll progress to various animation values
+  // Scale: starts at 1, grows as we scroll down (launch effect)
+  const scale = useTransform(scrollYProgress, [0, 1], [1, 1.5]);
+  const smoothScale = useSpring(scale, springConfig);
+
+  // Rotation: subtle rotation as we scroll (orbital effect)
+  const rotation = useTransform(scrollYProgress, [0, 1], [0, 5]);
+  const smoothRotation = useSpring(rotation, springConfig);
+
+  // Vertical translation: moves up as we scroll (launch effect)
+  const yTranslate = useTransform(scrollYProgress, [0, 1], [0, -300]);
+  const smoothY = useSpring(yTranslate, springConfig);
+
+  // Opacity: fades out as we scroll
+  const opacity = useTransform(scrollYProgress, [0, 0.5, 1], [1, 0.5, 0]);
+
+  // Mouse-reactive motion values
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+
+  // Smooth spring for mouse movement
+  const smoothMouseX = useSpring(mouseX, springConfig);
+  const smoothMouseY = useSpring(mouseY, springConfig);
+
+  // Transform mouse position to tilt values (subtle parallax effect)
+  const rotateX = useTransform(smoothMouseY, [-0.5, 0.5], [2, -2]);
+  const rotateY = useTransform(smoothMouseX, [-0.5, 0.5], [-2, 2]);
+
+  // Handle mouse movement for reactive effects
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (prefersReducedMotion) return;
+
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    // Normalize mouse position to -0.5 to 0.5 range
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+
+    mouseX.set(x);
+    mouseY.set(y);
+    setMousePosition({ x: e.clientX, y: e.clientY });
+  };
+
+  // Letter spacing animation for monospace font
+  const letterSpacing = useTransform(scrollYProgress, [0, 0.5], [0, 20]);
+  const smoothLetterSpacing = useSpring(letterSpacing, springConfig);
+
+  // Variable font properties (Roboto Flex supports wght and opsz axes)
+  // Weight changes based on scroll progress for dynamic typography
+  const fontWeight = useTransform(scrollYProgress, [0, 0.5], [300, 900]);
+  const smoothFontWeight = useSpring(fontWeight, springConfig);
+
+  // Optical size changes for optimal rendering at different scales
+  const opticalSize = useTransform(scrollYProgress, [0, 1], [96, 144]);
+  const smoothOpticalSize = useSpring(opticalSize, springConfig);
+
+  // Create dynamic font-variation-settings for variable font
+  const fontVariationSettings = useMotionTemplate`'wght' ${smoothFontWeight}, 'opsz' ${smoothOpticalSize}`;
+
+  // Animation variants for reduced motion fallback
+  const reducedMotionVariants = {
+    initial: { opacity: 0 },
+    animate: { opacity: 1, transition: { duration: 0.5 } }
+  };
+
+  const fullMotionVariants = {
+    initial: { opacity: 0, y: 20 },
+    animate: { 
+      opacity: 1, 
+      y: 0,
+      transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      {/* Skip link */}
-      <a className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-white focus:rounded px-3 py-2 z-50" href="#main">{t.skip}</a>
+    <div
+      ref={containerRef}
+      className="relative min-h-screen overflow-hidden bg-[#020317]"
+      onMouseMove={handleMouseMove}
+    >
+      {/* Starfield background with parallax */}
+      <StarfieldCanvas scrollProgress={scrollYProgress} />
 
-      <header className="sticky top-0 z-40 bg-opacity-80 backdrop-blur-md border-b border-slate-200/10" role="banner">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-3">
-              <button aria-label="Abrir menú" className="p-2 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--accent)]">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"></path>
-                </svg>
-              </button>
-              <a href="#" className="font-bold text-lg tracking-tight" aria-label="Ir a inicio">VerdaWear</a>
-            </div>
+      {/* Main hero content */}
+      <div className="relative z-10 flex min-h-screen items-center justify-center px-6">
+        <div className="max-w-6xl mx-auto text-center">
+          
+          {/* Main hero text with kinetic typography */}
+          <motion.div
+            style={prefersReducedMotion ? {} : {
+              scale: smoothScale,
+              rotateZ: smoothRotation,
+              y: smoothY,
+              opacity: opacity,
+              rotateX: rotateX,
+              rotateY: rotateY,
+              perspective: 1000,
+            }}
+            className="mb-8"
+          >
+            <motion.h1
+              variants={prefersReducedMotion ? reducedMotionVariants : fullMotionVariants}
+              initial="initial"
+              animate="animate"
+              whileHover={prefersReducedMotion ? {} : {
+                scale: 1.1,
+                textShadow: '0 0 120px rgba(159, 180, 255, 0.8), 0 0 40px rgba(159, 180, 255, 0.5)',
+                transition: { 
+                  duration: 0.4,
+                  ease: [0.22, 1, 0.36, 1]
+                }
+              }}
+              style={prefersReducedMotion ? {} : {
+                letterSpacing: smoothLetterSpacing,
+              }}
+              className="text-[8rem] md:text-[12rem] lg:text-[16rem] tracking-tight leading-none select-none cursor-pointer"
+            >
+              {/* Metallic gradient text effect */}
+              <span
+                className="bg-gradient-to-b from-[#e6eef9] via-[#9fb4ff] to-[#b8c7ff] bg-clip-text text-transparent inline-block"
+                style={{
+                  fontFamily: '"Space Mono", monospace',
+                  fontWeight: 700,
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  textShadow: prefersReducedMotion ? 'none' : '0 0 80px rgba(159, 180, 255, 0.3)',
+                }}
+                onMouseEnter={() => !prefersReducedMotion && setIsFlying(true)}
+                onMouseLeave={() => !prefersReducedMotion && setIsFlying(false)}
+              >
+                {/* Split text into individual letters for flying animation */}
+                {['K', 'e', 'p', 'l', 'e', 'r'].map((letter, index) => {
+                  // Generate random flying path parameters for each letter
+                  const randomX = (Math.random() - 0.5) * 800;
+                  const randomY = (Math.random() - 0.5) * 600;
+                  const randomRotation = Math.random() * 720 - 360;
+                  const randomDuration = 2 + Math.random() * 2;
+                  
+                  return (
+                    <motion.span
+                      key={index}
+                      className="inline-block"
+                      animate={isFlying ? {
+                        x: [0, randomX * 0.3, randomX * 0.6, randomX, randomX * 0.7, randomX * 0.4, 0],
+                        y: [0, randomY * 0.4, randomY * 0.8, randomY, randomY * 0.6, randomY * 0.2, 0],
+                        rotate: [0, randomRotation * 0.3, randomRotation * 0.6, randomRotation, randomRotation * 0.7, randomRotation * 0.3, 0],
+                        scale: [1, 1.3, 1.5, 1.2, 1.4, 1.1, 1],
+                      } : {
+                        x: 0,
+                        y: 0,
+                        rotate: 0,
+                        scale: 1,
+                      }}
+                      transition={{
+                        duration: randomDuration,
+                        repeat: isFlying ? Infinity : 0,
+                        ease: "easeInOut",
+                        times: [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1],
+                      }}
+                      style={{
+                        transformOrigin: 'center',
+                      }}
+                    >
+                      {letter}
+                    </motion.span>
+                  );
+                })}
+              </span>
+            </motion.h1>
+          </motion.div>
 
-            <nav className="hidden md:flex items-center gap-6" aria-label="Navegación principal">
-              <a href="#shop" className="text-sm hover:underline">{t.nav.shop}</a>
-              <a href="#impact" className="text-sm hover:underline">{t.nav.impact}</a>
-              <a href="#journal" className="text-sm hover:underline">{t.nav.journal}</a>
-              <a href="#community" className="text-sm hover:underline">{t.nav.community}</a>
-            </nav>
+          {/* Subhead text */}
+          <motion.p
+            variants={prefersReducedMotion ? reducedMotionVariants : fullMotionVariants}
+            initial="initial"
+            animate="animate"
+            transition={{ delay: 0.2 }}
+            style={prefersReducedMotion ? {} : {
+              y: useTransform(scrollYProgress, [0, 1], [0, -150]),
+              opacity: opacity,
+            }}
+            className="text-lg md:text-xl lg:text-2xl text-[#9fb4ff] max-w-3xl mx-auto mb-12 tracking-wide"
+          >
+            Navega las ideas como si fueran órbitas — software de notas diseñado para el pensamiento audaz.
+          </motion.p>
 
-            <div className="flex items-center gap-3">
-              <button aria-label="Buscar" className="p-2 rounded-md focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--accent)]">🔍</button>
-              <a href="#account" className="p-2 text-sm">{t.account}</a>
-              <a href="#cart" className="p-2" aria-label="Ver carrito">🛒<span className="sr-only">{t.cartCount}</span></a>
+          {/* CTA Button with hover/tap animations */}
+          <motion.div
+            variants={prefersReducedMotion ? reducedMotionVariants : fullMotionVariants}
+            initial="initial"
+            animate="animate"
+            transition={{ delay: 0.4 }}
+            style={prefersReducedMotion ? {} : {
+              y: useTransform(scrollYProgress, [0, 1], [0, -100]),
+              opacity: opacity,
+            }}
+          >
+            <motion.button
+              whileHover={prefersReducedMotion ? {} : { 
+                scale: 1.05,
+                boxShadow: '0 0 40px rgba(159, 180, 255, 0.6)',
+              }}
+              whileTap={prefersReducedMotion ? {} : { scale: 0.95 }}
+              className="group relative px-8 py-4 bg-gradient-to-r from-[#9fb4ff] to-[#b8c7ff] text-[#020317] text-lg tracking-wide overflow-hidden"
+              style={{
+                fontFamily: '"Space Mono", monospace',
+                fontWeight: 700,
+                borderRadius: '2px',
+              }}
+            >
+              {/* Animated background overlay on hover */}
+              <motion.div
+                className="absolute inset-0 bg-gradient-to-r from-[#ffffff] to-[#e6eef9]"
+                initial={{ x: '-100%' }}
+                whileHover={prefersReducedMotion ? {} : { x: 0 }}
+                transition={{ duration: 0.3 }}
+              />
+              
+              {/* Button text */}
+              <span className="relative z-10 flex items-center gap-2">
+                Launch Kepler
+                <motion.span
+                  animate={prefersReducedMotion ? {} : {
+                    x: [0, 4, 0],
+                  }}
+                  transition={{
+                    duration: 1.5,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                >
+                  →
+                </motion.span>
+              </span>
+            </motion.button>
+          </motion.div>
 
-              <div className="ml-2">
-                <label htmlFor="lang" className="sr-only">{t.langToggle}</label>
-                <select id="lang" value={lang} onChange={(e) => setLang(e.target.value)} className="bg-transparent text-sm focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
-                  <option value="en">EN</option>
-                  <option value="es">ES</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main id="main" className="max-w-5xl mx-auto">
-        {/* HERO */}
-        <section aria-label="Hero" className="relative overflow-hidden">
-          <div className="bg-[linear-gradient(180deg,rgba(0,0,0,0.28),rgba(0,0,0,0.2))] sm:bg-none">
-            <div className="aspect-[4/3] sm:aspect-[16/9] bg-cover bg-center" style={{ backgroundImage: `url('https://images.unsplash.com/photo-1531123414780-f63b67b66d61?w=1600&q=80')` }}>
-              <div className="h-full flex items-end sm:items-center">
-                <div className="w-full px-4 py-8 sm:py-16 sm:px-6 lg:px-8">
-                  <div className="max-w-2xl bg-white/0 sm:bg-transparent">
-                    <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight drop-shadow-sm" style={{color:'white'}}>{t.hero.title}</h1>
-                    <p className="mt-3 text-sm sm:text-base max-w-xl" style={{color:'rgba(255,255,255,0.92)'}}>{t.hero.subtitle}</p>
-
-                    <div className="mt-6 flex flex-col sm:flex-row gap-3">
-                      <a href="#shop" className="inline-flex items-center justify-center px-4 py-3 rounded-md font-medium shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--accent)]" style={{backgroundColor:'rgba(255,255,255,0.95)', color:'var(--brand)'}}>{t.hero.ctaPrimary}</a>
-                      <a href="#impact" className="inline-flex items-center justify-center px-4 py-3 rounded-md font-medium border border-white/30 text-white/95" aria-label="Explorar nuestro impacto">{t.hero.ctaSecondary}</a>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* BENEFITS STRIP */}
-        <section aria-label="Beneficios" className="mt-6 px-4 sm:px-6">
-          <div className="flex gap-3 overflow-x-auto pb-4">
-            <Benefit icon="♻️" title={t.benefits[0].title} desc={t.benefits[0].desc} />
-            <Benefit icon="🏭" title={t.benefits[1].title} desc={t.benefits[1].desc} />
-            <Benefit icon="🌱" title={t.benefits[2].title} desc={t.benefits[2].desc} />
-          </div>
-        </section>
-
-        {/* PRODUCT SPOTLIGHT */}
-        <section id="shop" aria-labelledby="shop-heading" className="mt-6 px-4 sm:px-6">
-          <h2 id="shop-heading" className="text-xl font-semibold">{t.spotlight.title}</h2>
-          <p className="text-sm mt-2 text-slate-400">{t.spotlight.subtitle}</p>
-
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {products.map(p => (
-              <article key={p.id} className="rounded-md overflow-hidden bg-[var(--card)] shadow-sm">
-                <img src={p.img} alt={p.name} width="600" height="400" className="w-full h-48 object-cover" />
-                <div className="p-3">
-                  <h3 className="text-sm font-medium">{p.name}</h3>
-                  <p className="text-sm text-slate-500 mt-1">{p.price}</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <button className="text-sm px-3 py-2 rounded-md border" aria-label={`Añadir ${p.name} al carrito`}>{t.addToCart}</button>
-                    <button className="text-sm px-3 py-2 rounded-md" aria-label={`Guardar ${p.name}`} title="Guardar">♡</button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {/* JOURNAL TEASER */}
-        <section id="journal" aria-labelledby="journal-heading" className="mt-8 px-4 sm:px-6">
-          <h2 id="journal-heading" className="text-lg font-semibold">{t.journal.title}</h2>
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <article className="flex gap-3 items-start">
-              <img src="https://images.unsplash.com/photo-1503342452485-86f7b3f7a6f7?w=800&q=60" alt="" className="w-24 h-24 object-cover rounded" />
-              <div>
-                <h3 className="text-sm font-medium">{t.journal.feature1.title}</h3>
-                <p className="text-xs text-slate-500">{t.journal.feature1.excerpt}</p>
-              </div>
-            </article>
-
-            <article className="flex gap-3 items-start">
-              <img src="https://images.unsplash.com/photo-1520975915069-7f2b8d9d2d2b?w=800&q=60" alt="" className="w-24 h-24 object-cover rounded" />
-              <div>
-                <h3 className="text-sm font-medium">{t.journal.feature2.title}</h3>
-                <p className="text-xs text-slate-500">{t.journal.feature2.excerpt}</p>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        {/* COMMUNITY / UGC */}
-        <section id="community" aria-labelledby="community-heading" className="mt-8 px-4 sm:px-6">
-          <h2 id="community-heading" className="text-lg font-semibold">{t.community.title}</h2>
-          <p className="text-sm text-slate-500 mt-2">{t.community.subtitle}</p>
-
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <div className="h-24 bg-gray-200 rounded" aria-hidden />
-            <div className="h-24 bg-gray-200 rounded" aria-hidden />
-            <div className="h-24 bg-gray-200 rounded" aria-hidden />
-          </div>
-
-          <div className="mt-4">
-            <a href="#" className="inline-block text-sm px-4 py-2 rounded-md border">{t.community.cta}</a>
-          </div>
-        </section>
-
-        {/* NEWSLETTER */}
-        <section aria-label="Newsletter" className="mt-10 px-4 sm:px-6">
-          <div className="rounded-md p-4 bg-[var(--card)]">
-            <h3 className="font-semibold">{t.news.title}</h3>
-            <p className="text-sm text-slate-500 mt-1">{t.news.subtitle}</p>
-
-            <form className="mt-3 flex gap-2" onSubmit={(e)=>{e.preventDefault(); alert(t.news.thanks);}}>
-              <label htmlFor="email" className="sr-only">{t.news.emailLabel}</label>
-              <input id="email" type="email" required placeholder={t.news.placeholder} className="flex-1 rounded-md px-3 py-2 border focus-visible:ring-2 focus-visible:ring-[var(--accent)]" />
-              <button type="submit" className="px-4 py-2 rounded-md bg-[var(--accent)] text-white">{t.news.cta}</button>
-            </form>
-
-            <p className="text-xs text-slate-400 mt-2">{t.news.gdpr}</p>
-          </div>
-        </section>
-
-      </main>
-
-      <footer className="mt-12 border-t pt-6 pb-12 bg-[var(--bg)]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6">
-          <div className="flex flex-col sm:flex-row sm:justify-between gap-4">
-            <div>
-              <p className="font-bold">VerdaWear</p>
-              <p className="text-sm text-slate-500">© {new Date().getFullYear()} VerdaWear</p>
-            </div>
-
-            <nav aria-label="Footer" className="flex gap-4">
-              <a href="#privacy" className="text-sm">{t.legal.privacy}</a>
-              <a href="#terms" className="text-sm">{t.legal.terms}</a>
-              <a href="#cookies" className="text-sm">{t.legal.cookies}</a>
-            </nav>
-          </div>
-        </div>
-      </footer>
-
-      {/* Inline styles for design tokens (Tailwind config preferred in real project) */}
-      <style jsx global>{`
-        :root{
-          --brand: #1A1A1A; /* charcoal */
-          --accent: #3AA76D; /* leaf green */
-          --accent-2: #FF6B57; /* coral */
-          --bg: #F5F5F5; /* off white */
-          --card: #E6DDC6; /* sand beige */
-          --text: #1A1A1A;
-        }
-        /* Utility to ensure focus visible */
-        :focus-visible{ outline: 3px solid var(--accent); outline-offset: 2px; }
-      `}</style>
-    </div>
-  );
-}
-
-function Benefit({icon, title, desc}){
-  return (
-    <div className="min-w-[200px] flex-shrink-0 bg-[var(--card)] rounded-md p-3 shadow-sm">
-      <div className="flex items-center gap-3">
-        <div className="text-2xl" aria-hidden>{icon}</div>
-        <div>
-          <div className="text-sm font-medium">{title}</div>
-          <div className="text-xs text-slate-600">{desc}</div>
+          {/* Scroll indicator */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 1, duration: 1 }}
+            style={prefersReducedMotion ? {} : {
+              opacity: useTransform(scrollYProgress, [0, 0.2], [1, 0]),
+            }}
+            className="absolute bottom-12 left-1/2 -translate-x-1/2"
+          >
+            <motion.div
+              animate={prefersReducedMotion ? {} : {
+                y: [0, 10, 0],
+              }}
+              transition={{
+                duration: 2,
+                repeat: Infinity,
+                ease: "easeInOut",
+              }}
+              className="w-6 h-10 border-2 border-[#9fb4ff] rounded-full flex items-start justify-center p-2"
+            >
+              <motion.div
+                animate={prefersReducedMotion ? {} : {
+                  y: [0, 12, 0],
+                  opacity: [1, 0, 1],
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+                className="w-1.5 h-1.5 bg-[#9fb4ff] rounded-full"
+              />
+            </motion.div>
+          </motion.div>
         </div>
       </div>
     </div>
   );
 }
-
-const translations = {
-  en: {
-    skip: 'Skip to content',
-    nav: { shop: 'Shop', impact: 'Our Impact', journal: 'Journal', community: 'Community' },
-    account: 'Account', cartCount: 'Cart with items', langToggle: 'Language selector',
-    hero: { title: 'Streetwear that cares.', subtitle: 'Bold pieces made from recycled and organic materials — produced ethically, locally.', ctaPrimary: 'Shop New Drop', ctaSecondary: 'Our Impact' },
-    benefits: [
-      { title: '100% Recycled', desc: 'Materials reclaimed and remade.' },
-      { title: 'Local Production', desc: 'Small-batch runs in local workshops.' },
-      { title: 'Carbon Offsets', desc: 'We offset product shipments.' }
-    ],
-    spotlight: { title: 'Featured pieces', subtitle: 'Selected for style and impact.' },
-    addToCart: 'Add to cart',
-    journal: { title: 'From the Journal', feature1: { title: 'The new drop', excerpt: 'How we made this season with local artisans.' }, feature2: { title: 'Material deep-dive', excerpt: 'Why recycled nylon matters.' } },
-    community: { title: 'Community fits', subtitle: 'Real looks from our customers.', cta: 'Share your fit' },
-    news: { title: 'Join our newsletter', subtitle: 'Get 10% off your first order.', emailLabel: 'Email', placeholder: 'you@domain.com', cta: 'Subscribe', thanks: 'Thanks — check your inbox!', gdpr: 'We respect your privacy. Manage cookies in settings.' },
-    product1: 'Trail Jacket — Recycled Nylon', product2: 'Everyday Tee — Organic Cotton', product3: 'Canvas Bag — Recycled Cotton',
-    legal: { privacy: 'Privacy Policy', terms: 'Terms', cookies: 'Cookie Policy' }
-  },
-  es: {
-    skip: 'Saltar al contenido',
-    nav: { shop: 'Tienda', impact: 'Impacto', journal: 'Journal', community: 'Comunidad' },
-    account: 'Cuenta', cartCount: 'Carrito con artículos', langToggle: 'Selector de idioma',
-    hero: { title: 'Moda urbana con propósito.', subtitle: 'Diseños audaces fabricados con materiales reciclados y orgánicos — producción ética y local.', ctaPrimary: 'Comprar lanzamiento', ctaSecondary: 'Nuestro impacto' },
-    benefits: [
-      { title: '100% reciclado', desc: 'Materiales recuperados y transformados.' },
-      { title: 'Producción local', desc: 'Tiradas pequeñas en talleres locales.' },
-      { title: 'Compensamos carbono', desc: 'Compensamos las emisiones de envío.' }
-    ],
-    spotlight: { title: 'Piezas destacadas', subtitle: 'Seleccionadas por estilo e impacto.' },
-    addToCart: 'Añadir al carrito',
-    journal: { title: 'Desde el Journal', feature1: { title: 'La nueva colección', excerpt: 'Cómo hicimos esta temporada con artesanos locales.' }, feature2: { title: 'Materiales al detalle', excerpt: 'Por qué importa el nylon reciclado.' } },
-    community: { title: 'Looks de la comunidad', subtitle: 'Estilos reales de nuestros clientes.', cta: 'Comparte tu look' },
-    news: { title: 'Únete a la newsletter', subtitle: 'Obtén 10% en tu primer pedido.', emailLabel: 'Correo electrónico', placeholder: 'tucorreo@dominio.com', cta: 'Suscribirse', thanks: '¡Gracias! Revisa tu bandeja de entrada.', gdpr: 'Respetamos tu privacidad. Gestiona cookies en ajustes.' },
-    product1: 'Chaqueta Trail — Nylon reciclado', product2: 'Camiseta Everyday — Algodón orgánico', product3: 'Bolsa Canvas — Algodón reciclado',
-    legal: { privacy: 'Política de Privacidad', terms: 'Términos', cookies: 'Política de Cookies' }
-  }
-};
